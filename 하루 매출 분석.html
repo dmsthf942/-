@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>하루 매출 분석</title>
+<meta name="claude:search" content="가게 하루 결과 화면의 매출, 원가, 고정비, 손님 수, 놓친 손님을 입력하면 순이익과 원가율, 객단가, 놓친 손님 비율을 계산하고, 시간별 손님 분포에 따라 시간대별 매출, 원가, 이익을 막대 그래프로 비교해 주는 모바일 분석 페이지입니다. 날짜별로 저장해 비교할 수 있고 기록은 휴대폰에만 저장됩니다. 손익 계산기, 매출 대시보드와 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600&display=swap">
+<style>
+:root{--bg:#F4F5F7;--card:#FFFFFF;--ink:#1C2533;--sub:#6B7686;--line:#E3E6EB;--gold:#B08A3E;--goldbg:#F3ECDD;--cost:#1C2533;--good:#2F6B4F;--bad:#9B3A3A;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161D;--card:#1A202A;--ink:#EDEFF3;--sub:#9AA4B2;--line:#2A323E;--gold:#C9A664;--goldbg:#2A261C;--cost:#8793A5;--good:#6FC39B;--bad:#E08A8A}}
+:root[data-theme="dark"]{--bg:#12161D;--card:#1A202A;--ink:#EDEFF3;--sub:#9AA4B2;--line:#2A323E;--gold:#C9A664;--goldbg:#2A261C;--cost:#8793A5;--good:#6FC39B;--bad:#E08A8A}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif;font-size:18px;line-height:1.5;max-width:560px;margin-inline:auto;padding:20px 16px 48px}
+h1{font-family:"Noto Serif KR",serif;font-weight:600;font-size:26px;margin:8px 0 4px}
+h2{font-family:"Noto Serif KR",serif;font-weight:600;font-size:20px;margin:0 0 12px}
+.sub{color:var(--sub);font-size:15px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:15px;color:var(--sub);margin:12px 0 4px}
+input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:500 18px "Noto Sans KR",sans-serif;padding:0 14px;text-align:right}
+input:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-family:"Noto Serif KR",serif;font-size:34px;font-weight:600;line-height:1.2}
+.big.good{color:var(--good)}.big.bad{color:var(--bad)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:16px;border-top:1px solid var(--line)}
+.kv span:first-child{color:var(--sub)}
+.kv span:last-child{font-weight:700;text-align:right}
+.note{background:var(--goldbg);border-radius:12px;padding:12px 14px;font-size:16px;margin-top:12px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+.seg button{height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--sub);font:500 15px "Noto Sans KR",sans-serif;cursor:pointer}
+.seg button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold);background:var(--goldbg);font-weight:700}
+.chart{display:flex;align-items:flex-end;gap:2px;height:190px;border-bottom:1px solid var(--line)}
+.bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border:0;background:transparent;padding:0;cursor:pointer}
+.col{width:100%;display:flex;flex-direction:column;border-radius:3px 3px 0 0;overflow:hidden;opacity:.55;transition:height .25s}
+.bar.sel .col{opacity:1}
+.col i{display:block;width:100%}
+.p{background:var(--gold)}.c{background:var(--cost)}
+.axis{display:flex;gap:2px;margin-top:4px;font-size:12px;color:var(--sub)}
+.axis span{flex:1;text-align:center;min-width:0}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--sub);margin:10px 0 0}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+details{margin-top:6px}
+summary{height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"펼치기";color:var(--sub);font-weight:400;font-size:15px}
+details[open] summary::after{content:"접기"}
+.hg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hg label{margin:0 0 2px;font-size:14px}
+.hg input{height:46px;font-size:17px;padding:0 10px}
+.btn{width:100%;height:54px;border-radius:14px;border:0;background:var(--ink);color:var(--card);font:700 18px "Noto Sans KR",sans-serif;cursor:pointer;margin-top:14px}
+.item{padding:12px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.ih{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ih small{display:block;color:var(--sub);font-size:14px}
+.del{height:44px;min-width:60px;border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:10px;font:500 15px "Noto Sans KR",sans-serif;cursor:pointer}
+.mini{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--gold)}
+.empty{color:var(--sub);font-size:16px;margin:0}
+.file{height:auto;padding:12px 14px;text-align:left;font-size:16px}
+.btn:disabled{opacity:.55;cursor:default}
+select{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:500 18px "Noto Sans KR",sans-serif;padding:0 14px}
+select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:14px 0 0}
+.chk input{width:26px;height:26px;margin:0;padding:0;flex:none}
+.eff{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.eff b{font-family:"Noto Serif KR",serif;font-size:18px}
+.warn{background:var(--goldbg);border-radius:12px;padding:12px 14px;font-size:16px;margin-top:10px}
+@media (prefers-reduced-motion:reduce){.col{transition:none}}
+</style>
+</head>
+<body>
+<h1>하루 매출 분석</h1>
+<p class="sub">화면에 보이는 숫자를 그대로 입력하면 계산돼요. 처음 값은 보내 주신 화면(2026-12-17)이에요.</p>
+
+<div class="card" id="photo">
+  <h2>화면 사진으로 불러오기</h2>
+  <p class="sub" style="margin:0 0 10px">결과 화면 캡처를 고르면 Claude가 숫자를 읽어 아래 칸에 채워 줘요. 사진은 읽을 때만 Claude에게 보내져요.</p>
+  <input type="file" id="shot" accept="image/*" class="file" aria-label="결과 화면 사진 고르기">
+  <button class="btn" id="read">사진에서 숫자 읽기</button>
+  <p class="sub" id="rmsg" style="margin:12px 0 0" role="status"></p>
+</div>
+
+<div class="card">
+  <h2>오늘 숫자 입력</h2>
+  <div class="two">
+    <div><label for="sales">매출 (원)</label><input id="sales" inputmode="numeric"></div>
+    <div><label for="cost">원가 (원)</label><input id="cost" inputmode="numeric"></div>
+  </div>
+  <div class="two">
+    <div><label for="fixed">월세·관리비·인건비 (원)</label><input id="fixed" inputmode="numeric"></div>
+    <div><label for="cash">돈통 (원)</label><input id="cash" inputmode="numeric"></div>
+  </div>
+  <div class="two">
+    <div><label for="cust">손님 (명)</label><input id="cust" inputmode="numeric"></div>
+    <div><label for="missed">놓친 손님 (명)</label><input id="missed" inputmode="numeric"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="sub" style="margin:0">계산된 순이익</div>
+  <div class="big" id="net">0원</div>
+  <div id="kv"></div>
+  <div class="note" id="note"></div>
+</div>
+
+<div class="card">
+  <h2>시간별 비교</h2>
+  <div class="seg" id="seg">
+    <button data-m="all" aria-pressed="true">전체</button>
+    <button data-m="sales" aria-pressed="false">매출</button>
+    <button data-m="cost" aria-pressed="false">원가</button>
+    <button data-m="profit" aria-pressed="false">이익</button>
+  </div>
+  <div class="chart" id="chart"></div>
+  <div class="axis" id="axis"></div>
+  <div class="legend"><span><b class="c"></b>원가</span><span><b class="p"></b>이익</span></div>
+  <div class="note" id="detail">막대를 눌러 보세요.</div>
+  <p class="sub" style="margin:12px 0 0">시간별 금액은 시간별 손님 수 비율에 맞춰 나눈 추정값이에요. 고정비는 자정에 한 번 나가서 시간별 이익에는 넣지 않았어요.</p>
+  <details>
+    <summary>시간별 손님 수 입력</summary>
+    <div class="hg" id="hg"></div>
+  </details>
+</div>
+
+<div class="card">
+  <h2>아이템 효과 확인</h2>
+  <p class="sub" style="margin:0">아이템: 말자지 딜도 (30분 동안 효과)</p>
+  <div class="two">
+    <div><label for="iHour">쓰는 시간</label><select id="iHour"></select></div>
+    <div><label for="iMult">가격 (기본가의 몇 배)</label><input id="iMult" inputmode="decimal" value="1"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="iStock" checked> 재고가 충분하고 가게 문이 열려 있어요</label>
+  <button class="btn" id="iGo">아이템 효과 보기</button>
+  <div id="iRes" hidden></div>
+</div>
+
+<div class="card">
+  <h2>날짜별 기록</h2>
+  <button class="btn" id="save" style="margin:0 0 12px">오늘 숫자 저장</button>
+  <div id="days"></div>
+</div>
+
+<script>
+(function(){
+var KEY="storeScreen.v1";
+var D={f:{sales:20842500,cost:809300,fixed:66000,cash:20034000,cust:631,missed:868},
+h:[46,0,0,0,0,0,0,0,0,0,6,10,18,28,10,115,63,56,60,76,97,46,0,0],days:[],m:"all"};
+var S=JSON.parse(JSON.stringify(D));
+try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.f&&o.h&&o.h.length===24)S=Object.assign(S,o);}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function $(i){return document.getElementById(i);}
+function won(n){return (n<0?"−":"")+Math.round(Math.abs(n)).toLocaleString("ko-KR")+"원";}
+function pc(x){return (Math.round(x*1000)/10)+"%";}
+function parse(s){var v=parseFloat(String(s).replace(/[^0-9.\-]/g,""));return isNaN(v)?0:v;}
+var KEYS=["sales","cost","fixed","cash","cust","missed"],sel=-1;
+
+KEYS.forEach(function(k){
+  var el=$(k);el.value=Number(S.f[k]).toLocaleString("ko-KR");
+  el.addEventListener("input",function(){S.f[k]=parse(el.value);save();render();});
+  el.addEventListener("blur",function(){el.value=Number(S.f[k]).toLocaleString("ko-KR");});
+});
+var hg="";for(var h=0;h<24;h++)hg+='<div><label for="h'+h+'">'+h+'시</label><input id="h'+h+'" inputmode="numeric" data-h="'+h+'"></div>';
+$("hg").innerHTML=hg;
+for(var i=0;i<24;i++){(function(i){
+  var el=$("h"+i);el.value=S.h[i];
+  el.addEventListener("input",function(){S.h[i]=Math.max(0,parse(el.value));save();render();});
+})(i);}
+
+$("seg").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  S.m=b.getAttribute("data-m");save();render();
+});
+
+function render(){
+  var f=S.f,net=f.sales-f.cost-f.fixed;
+  var n=$("net");n.textContent=won(net);n.className="big "+(net>=0?"good":"bad");
+  var per=f.cust>0?f.sales/f.cust:0,prof=f.cust>0?(f.sales-f.cost)/f.cust:0;
+  var lost=f.cust+f.missed>0?f.missed/(f.cust+f.missed):0;
+  var rows=[["원가율",f.sales>0?pc(f.cost/f.sales):"-"],
+    ["고정비 비율",f.sales>0?pc(f.fixed/f.sales):"-"],
+    ["순이익률",f.sales>0?pc(net/f.sales):"-"],
+    ["손님 1명당 매출",won(per)],
+    ["손님 1명당 이익(고정비 제외)",won(prof)],
+    ["놓친 손님 비율",pc(lost)]];
+  $("kv").innerHTML=rows.map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>';}).join("");
+  var more=f.missed*0.1*prof;
+  $("note").textContent=f.missed>0&&prof>0?"놓친 손님 "+f.missed+"명 중 10%만 잡아도 순이익이 약 "+won(more)+" 늘어요.":"손님과 놓친 손님을 입력하면 놓친 기회를 계산해 드려요.";
+
+  var T=0;S.h.forEach(function(v){T+=v;});
+  var hs=S.h.map(function(v){return T?v/T:0;});
+  var sH=hs.map(function(x){return f.sales*x;}),cH=hs.map(function(x){return f.cost*x;});
+  var pH=sH.map(function(v,i){return v-cH[i];});
+  var m=S.m,vals=sH.map(function(v,i){return m==="cost"?cH[i]:m==="profit"?Math.max(pH[i],0):v;});
+  var mx=Math.max.apply(null,vals)||1;
+  if(sel<0||vals[sel]<=0){sel=0;vals.forEach(function(v,i){if(v>vals[sel])sel=i;});}
+  var html="";
+  for(var i=0;i<24;i++){
+    var hgt=vals[i]/mx*100,inner="";
+    if(m==="all"){
+      var p=Math.max(pH[i],0),c=Math.max(sH[i]-p,0);
+      inner='<i class="p" style="flex:'+p+' 1 0"></i><i class="c" style="flex:'+c+' 1 0"></i>';
+    }else{
+      inner='<i class="'+(m==="cost"?"c":"p")+'" style="flex:1 1 0"></i>';
+    }
+    html+='<button class="bar'+(i===sel?' sel':'')+'" data-h="'+i+'" aria-label="'+i+'시"><div class="col" style="height:'+hgt+'%">'+inner+'</div></button>';
+  }
+  $("chart").innerHTML=html;
+  var ax="";for(var j=0;j<24;j++)ax+='<span>'+(j%6===0||j===23?j:"")+'</span>';
+  $("axis").innerHTML=ax;
+  var bs=$("seg").querySelectorAll("button");
+  for(var k=0;k<bs.length;k++)bs[k].setAttribute("aria-pressed",bs[k].getAttribute("data-m")===m);
+  var d=$("detail");
+  if(!T){d.textContent="시간별 손님 수를 입력하면 그래프가 나와요.";}
+  else{
+    var top=0;for(var q=0;q<24;q++)if(sH[q]>sH[top])top=q;
+    d.innerHTML="<b>"+sel+"시</b> · 손님 "+S.h[sel]+"명 ("+pc(hs[sel])+")<br>매출 "+won(sH[sel])+" · 원가 "+won(cH[sel])+" · 이익 "+won(pH[sel])+"<br><span style=\"color:var(--sub);font-size:15px\">가장 많이 파는 시간은 "+top+"시("+won(sH[top])+")예요.</span>";
+  }
+  renderDays();
+}
+$("chart").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-h]");if(!b)return;
+  sel=parseInt(b.getAttribute("data-h"),10);render();
+});
+
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+$("save").onclick=function(){
+  var f=S.f,rec={date:today(),sales:f.sales,cost:f.cost,fixed:f.fixed,net:f.sales-f.cost-f.fixed,cust:f.cust,missed:f.missed};
+  S.days=S.days.filter(function(x){return x.date!==rec.date;});
+  S.days.unshift(rec);S.days.sort(function(a,b){return a.date<b.date?1:-1;});S.days=S.days.slice(0,60);
+  save();renderDays();
+  var b=$("save");b.textContent="저장했어요";setTimeout(function(){b.textContent="오늘 숫자 저장";},1800);
+};
+function renderDays(){
+  var el=$("days");
+  if(!S.days.length){el.innerHTML='<p class="empty">저장한 기록이 아직 없어요. 저장하면 날짜별로 비교할 수 있어요.</p>';return;}
+  var mx=1;S.days.forEach(function(x){mx=Math.max(mx,Math.abs(x.net));});
+  el.innerHTML="";
+  S.days.forEach(function(x,i){
+    var d=document.createElement("div");d.className="item";
+    var rate=x.sales>0?pc(x.net/x.sales):"-";
+    d.innerHTML='<div class="ih"><div><b>'+x.date+'</b><small>매출 '+won(x.sales)+' · 원가 '+won(x.cost)+'</small><small>순이익 '+won(x.net)+' · 순이익률 '+rate+'</small></div></div><div class="mini"><i style="width:'+Math.max(2,Math.abs(x.net)/mx*100)+'%"></i></div>';
+    var b=document.createElement("button");b.className="del";b.textContent="삭제";
+    b.onclick=function(){S.days.splice(i,1);save();renderDays();};
+    d.querySelector(".ih").appendChild(b);
+    el.appendChild(d);
+  });
+}
+/* 아이템 효과 */
+var iH=$("iHour"),iopt="";
+for(var hh=0;hh<24;hh++)iopt+='<option value="'+hh+'">'+hh+'시에 사용</option>';
+iH.innerHTML=iopt;iH.value="12";
+function sg(v){return (v>0?"+":"")+won(v);}
+$("iGo").onclick=function(){
+  var f=S.f,res=$("iRes");res.hidden=false;
+  if(!(f.cust>0&&f.sales>0)){res.innerHTML='<p class="empty" style="margin-top:14px">위쪽에 매출과 손님 수를 먼저 넣어 주세요.</p>';return;}
+  var h=parseInt(iH.value,10),m=parse($("iMult").value);if(!(m>0))m=1;
+  var per=f.sales/f.cust,cper=f.cost/f.cust,normal=(S.h[h]||0)/2;
+  var stock=$("iStock").checked,rate=(stock&&m<=1.5)?1:0;
+  var bs=normal*per,bp=normal*(per-cper);
+  function eff(n){var s=n*per*m*rate,p=n*(per*m-cper)*rate;return {n:n,ds:s-bs,dp:p-bp};}
+  var a=eff(normal*4),b=eff(Math.max(normal,35));
+  function blk(t,x){return '<div class="eff"><b>'+t+'</b><div class="kv"><span>30분 손님</span><span>평소 '+Math.round(normal)+'명 → '+Math.round(x.n)+'명</span></div><div class="kv"><span>매출 변화</span><span>'+sg(x.ds)+'</span></div><div class="kv"><span>이익 변화 (고정비 제외)</span><span>'+sg(x.dp)+'</span></div></div>';}
+  var h2='';
+  if(!stock)h2+='<div class="warn">문 닫은 가게나 재고가 없는 물건은 팔리지 않아요. 재고를 채우고 문을 연 뒤에 써 보세요.</div>';
+  else if(m>1.5)h2+='<div class="warn">가격이 기본가의 1.5배를 넘으면 손님이 와도 거의 안 사요. 상한가(3배)면 한 명도 안 살 수 있어요. 1.5배 이하로 정해 보세요.</div>';
+  if(normal*4<35)h2+='<div class="warn">'+h+'시는 평소 손님이 적어서 +300%로는 늘어나는 수가 적어요.</div>';
+  var rec='';
+  if(rate>0){
+    var better=b.dp>a.dp?"손님 무조건 오기":"손님 +300%",diff=Math.abs(b.dp-a.dp);
+    rec='<div class="note">'+h+'시에는 <b>'+better+'</b> 효과가 이익이 약 '+won(diff)+' 더 커요.</div>';
+  }
+  res.innerHTML=blk("손님 +300% (평소의 약 4배)",a)+blk("손님 무조건 오기 (최소 35명)",b)+h2+rec+'<p class="sub" style="margin:12px 0 0">평소 손님은 위 시간별 손님 수의 절반(30분)으로 추정했어요. 실제 게임 결과와는 다를 수 있어요.</p>';
+};
+/* 사진 읽기 */
+var sampleFn=null,shotEl=$("shot"),goBtn=$("read"),rmsg=$("rmsg");
+try{if(window.claude&&claude.use){claude.use("sample").then(function(s){sampleFn=s;if(!s)$("photo").hidden=true;}).catch(function(){$("photo").hidden=true;});}else{$("photo").hidden=true;}}catch(e){$("photo").hidden=true;}
+var PROMPT="이 이미지는 가게 운영 게임이나 앱의 하루 결과 화면이에요. 화면에 보이는 값을 읽어서 JSON 객체 하나로만 답하세요. 설명과 코드블록은 쓰지 마세요. 형식: {\"sales\":매출,\"cost\":원가,\"fixed\":월세·관리비·인건비,\"cash\":돈통,\"cust\":손님 수,\"missed\":놓친 손님 수,\"bars\":[0시부터 23시까지 24개 숫자]}. 값은 모두 쉼표와 단위 없는 숫자로 쓰고, 마이너스로 표시된 비용도 양수로 쓰세요. bars는 시간별 막대 그래프에서 가장 높은 막대를 100으로 했을 때 각 막대의 높이(0~100 정수)예요. 화면에 없는 값은 null로 쓰세요.";
+function errCopy(c){
+  if(c==="not_granted")return "사진 읽기를 허용하지 않으셔서 쓸 수 없어요. 숫자는 직접 입력해 주세요.";
+  if(c==="rate_limited")return "잠시 뒤에 다시 눌러 주세요.";
+  if(c==="image_rejected"||c==="images_unavailable")return "이 사진은 읽을 수 없어요. 다른 사진을 골라 주세요.";
+  if(c==="invalid_json"||c==="refused"||c==="empty_completion")return "숫자를 읽지 못했어요. 글씨가 잘 보이는 사진으로 다시 해 보세요.";
+  return "읽는 중에 문제가 생겼어요. 잠시 뒤 다시 눌러 주세요.";
+}
+goBtn.onclick=async function(){
+  var file=shotEl.files&&shotEl.files[0];
+  if(!file){rmsg.textContent="먼저 사진을 골라 주세요.";return;}
+  if(!sampleFn){rmsg.textContent="이 화면에서는 사진 읽기를 쓸 수 없어요. 숫자는 직접 입력해 주세요.";return;}
+  goBtn.disabled=true;rmsg.textContent="사진을 읽는 중이에요. 처음에는 허용 창이 떠요.";
+  try{
+    var d=await sampleFn.json(PROMPT,{images:[file],modelTier:"default"});
+    if(!d||typeof d!=="object")throw {code:"invalid_json"};
+    var got=[],miss=[],names={sales:"매출",cost:"원가",fixed:"고정비",cash:"돈통",cust:"손님",missed:"놓친 손님"};
+    KEYS.forEach(function(k){
+      var v=d[k];
+      if(typeof v==="number"&&isFinite(v)){S.f[k]=Math.abs(v);$(k).value=Number(S.f[k]).toLocaleString("ko-KR");got.push(names[k]);}
+      else miss.push(names[k]);
+    });
+    var b=d.bars,barsOk=Array.isArray(b)&&b.length===24&&b.every(function(x){return typeof x==="number"&&isFinite(x);});
+    if(barsOk){
+      var sum=0;b.forEach(function(x){sum+=Math.max(0,x);});
+      if(sum>0){
+        S.h=b.map(function(x){return S.f.cust>0?Math.round(Math.max(0,x)/sum*S.f.cust):Math.max(0,Math.round(x));});
+        S.h.forEach(function(v,i){$("h"+i).value=v;});
+      }else barsOk=false;
+    }
+    sel=-1;save();render();
+    var t=got.length?"읽은 값을 입력칸에 넣었어요. 틀린 숫자가 있으면 직접 고쳐 주세요.":"읽은 숫자가 없어요. 다른 사진으로 해 보세요.";
+    if(miss.length&&got.length)t+=" 못 읽은 항목: "+miss.join(", ")+".";
+    if(got.length&&!barsOk)t+=" 시간별 막대는 못 읽어서 시간별 손님 수는 그대로예요.";
+    else if(barsOk)t+=" 시간별 손님 수는 막대 높이로 추정한 값이에요.";
+    rmsg.textContent=t;
+  }catch(e){rmsg.textContent=errCopy(e&&e.code);}
+  finally{goBtn.disabled=false;}
+};
+render();
+})();
+</script>
+</body>
+</html>
